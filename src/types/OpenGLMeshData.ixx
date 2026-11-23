@@ -17,11 +17,6 @@ export namespace helios::opengl::types {
     struct OpenGLMeshData {
 
         /**
-         * @brief Vertex Array Object handle.
-         */
-        std::uint32_t vao;
-
-        /**
          * @brief Vertex Buffer Object handle.
          */
         std::uint32_t vbo;
@@ -32,11 +27,6 @@ export namespace helios::opengl::types {
         std::uint32_t ebo;
 
         /**
-         * @brief Instance Buffer Object handle, if any. Will be 0 if no instancing is considered.
-         */
-        std::uint32_t instanceVbo;
-
-        /**
          * @brief Number of indices used for indexed draw calls.
          */
         std::uint32_t indexCount;
@@ -45,7 +35,9 @@ export namespace helios::opengl::types {
          * @brief Primitive topology used for rendering this mesh.
          */
         GLenum primitiveType;
-        
+
+        bool operator==(const OpenGLMeshData& other) const = default;
+
     };
 
 
