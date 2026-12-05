@@ -11,4 +11,6 @@ export import :OpenGLShaderData;
 export import :OpenGLTextureData;
 export import :OpenGLMaterialData;
 export import :OpenGLMeshData;
+export import :OpenGLVaoData;
+export import :OpenGLVaoKey;
 
