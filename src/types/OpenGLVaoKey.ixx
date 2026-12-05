@@ -7,7 +7,6 @@ module;
 #include <optional>
 export module helios.opengl.types:OpenGLVaoKey;
 
-import helios.engine.rendering.vertexInput.AttributeBufferData;
 import helios.ecs.common.types;
 
 export namespace helios::opengl::types {
@@ -15,7 +14,6 @@ export namespace helios::opengl::types {
     class OpenGLVaoKey {
 
         using VoidEntityHandle = helios::ecs::common::types::EntityHandle<>;
-        using AttributeBufferData = helios::engine::rendering::vertexInput::AttributeBufferData;
 
         VoidEntityHandle meshHandle_;
         VoidEntityHandle shaderMappingHandle_;
