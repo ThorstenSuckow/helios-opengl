@@ -193,7 +193,7 @@ export namespace helios::opengl {
             using MaterialScope =engine::rendering::shader::types::UniformScope::Material;
             using DrawScope =engine::rendering::shader::types::UniformScope::Draw;
 
-            auto* ulcUniform = shaderEntity->template get<
+            auto* ulcPass = shaderEntity->template get<
                 components::OpenGLUniformWriteOperationsComponent<PassScope>>();
 
             auto* ulcMaterial = shaderEntity->template get<
@@ -202,11 +202,12 @@ export namespace helios::opengl {
             auto* ulcDraw = shaderEntity->template get<
                components::OpenGLUniformWriteOperationsComponent<DrawScope>>();
 
-             if (!ulcUniform || !ulcMaterial || !ulcDraw) {
-                 logger_.warn("Pass/material/draw scope missing.");
-             }
-            if (ulcUniform) {
-                shaderData.passWriteOperations = ulcUniform->operations;
+            if (!ulcPass || !ulcMaterial || !ulcDraw) {
+                 logger_.debug("Scopes missing: {0}/{1}/{2}.", ulcPass ? "-" : "Pass", ulcMaterial ? "-" : "Material", ulcDraw ? "-" : "Draw");
+            }
+
+            if (ulcPass) {
+                shaderData.passWriteOperations = ulcPass->operations;
             }
             if (ulcMaterial) {
                 shaderData.materialWriteOperations = ulcMaterial->operations;
