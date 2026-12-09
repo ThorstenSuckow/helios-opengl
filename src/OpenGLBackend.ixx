@@ -18,6 +18,9 @@ export module helios.opengl.OpenGLBackend;
 
 import helios.math;
 
+import helios.opengl.OpenGLAttributeBufferConfigurator;
+import helios.opengl.OpenGLVaoCache;
+
 import helios.core.log;
 
 import helios.engine.rendering.common.types;
@@ -28,6 +31,8 @@ import helios.opengl.types;
 import helios.engine.rendering.mesh;
 import helios.engine.rendering.shader;
 import helios.engine.rendering.texture;
+
+import helios.engine.rendering.vertexInput.AttributeBufferData;
 
 import helios.engine.scene.components;
 import helios.engine.scene.types;
@@ -55,6 +60,9 @@ export namespace helios::opengl {
      * worlds and translates ECS render data into OpenGL state changes.
      */
     class OpenGLBackend {
+
+        using AttributeBufferData = engine::rendering::vertexInput::AttributeBufferData;
+
     private:
 
         /**
@@ -73,6 +81,10 @@ export namespace helios::opengl {
         types::OpenGLRenderTargetData currentRenderTargetData_ = {};
         types::OpenGLShaderData currentShaderData_ = {};
         types::OpenGLMeshData currentMeshData_ = {};
+        types::OpenGLVaoData currentVaoData_ = {};
+
+        types::OpenGLMeshData nullMeshData_{};
+        types::OpenGLVaoData nullVaoData_{};
 
         /**
          * @brief Cached pass-scope uniforms (typically view/projection).
@@ -88,6 +100,9 @@ export namespace helios::opengl {
          * @brief Cached material-scope uniforms (for example material color).
          */
         UniformValueBag<UniformScope::Material> materialUniformValueBag_{};
+
+        OpenGLAttributeBufferConfigurator attributeBufferConfigurator_{};
+        OpenGLVaoCache vaoCache_{};
 
         /**
          * @brief Applies clear color and clear mask based on optional components.
@@ -264,14 +279,60 @@ export namespace helios::opengl {
          */
         void beginMeshBatch(const types::OpenGLMeshData& meshData) noexcept {
             currentMeshData_ = meshData;
-            glBindVertexArray(meshData.vao);
         }
 
         /**
          * @brief Ends processing for one mesh batch.
          */
         void endMeshBatch() noexcept {
-            currentMeshData_ = types::OpenGLMeshData{};
+            currentMeshData_ = nullMeshData_;
+        }
+
+        /**
+         * @brief Begins processing for one mesh batch.
+         *
+         * @details Resolves and binds the mesh VAO used for all draw contexts in the batch.
+         *
+         * @param meshData
+         */
+        void beginRenderBatch(const AttributeBufferData& attributeBufferData) noexcept {
+
+            if (currentMeshData_ == nullMeshData_) {
+                assert(false && "beginRenderBatch called without a valid mesh batch");
+                return;
+            }
+
+            const auto vaoKey = OpenGLVaoKey(
+                attributeBufferData.meshHandle,
+                attributeBufferData.shaderMappingHandle,
+                attributeBufferData.instanceBufferLayoutHandle
+            );
+
+            const auto* vaoData = vaoCache_.get(vaoKey);
+
+            if (vaoData != nullptr && *vaoData == currentVaoData_) {
+                return;
+            }
+
+            if (vaoData == nullptr) {
+                auto newVaoData = attributeBufferConfigurator_.configure(attributeBufferData, currentMeshData_);
+                newVaoData.version = OpenGLVaoVersion::from(vaoKey);
+                vaoCache_.set(vaoKey, std::move(newVaoData));
+                currentVaoData_ = newVaoData;
+            } else if (*vaoData != currentVaoData_) {
+                currentVaoData_ = *vaoData;
+            }
+
+            glBindVertexArray(currentVaoData_.vao);
+            
+
+        }
+
+        /**
+         * @brief Ends processing for one mesh batch.
+         */
+        void endRenderBatch() noexcept {
+            currentVaoData_ = nullVaoData_;
             glBindVertexArray(0);
         }
 
@@ -322,8 +383,11 @@ export namespace helios::opengl {
                 return;
             }
 
-            assert(currentMeshData_.instanceVbo && "Using instancing without configured instanceVbo");
-            glBindBuffer(GL_ARRAY_BUFFER, currentMeshData_.instanceVbo);
+            if (!currentVaoData_.instanceVbo) {
+                assert(false && "Using instancing without configured instanceVbo");
+                return;
+            }
+            glBindBuffer(GL_ARRAY_BUFFER, currentVaoData_.instanceVbo);
 
             glBufferData(
                 GL_ARRAY_BUFFER,
