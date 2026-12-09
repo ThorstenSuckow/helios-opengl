@@ -19,6 +19,10 @@ import helios.engine.scene.components;
 import helios.engine.spatial.components;
 import helios.engine.rendering.common.components;
 import helios.engine.rendering.shader.types;
+import helios.engine.rendering.shader.components;
+import helios.engine.rendering.vertexInput.types;
+import helios.engine.rendering.vertexInput.components;
+
 import helios.engine.core.components;
 
 import helios.opengl.types;
@@ -40,6 +44,10 @@ export namespace helios::opengl {
         using MaterialHandle = typename TRenderHandles::MaterialHandle;
         using MeshHandle = typename TRenderHandles::MeshHandle;
         using CameraHandle = typename TRenderHandles::CameraHandle;
+        using ShaderMappingHandle = typename TRenderHandles::ShaderMappingHandle;
+
+        using ShaderMappingBindingComponent = engine::rendering::shader::components::ShaderMappingBindingComponent<ShaderMappingHandle>;
+
 
     private:
         template<typename THandle>
@@ -166,6 +174,16 @@ export namespace helios::opengl {
             if (!openglShader) {
                 logger_.error("OpenGLShader expected, but not found");
                 assert(false && "OpenGLShader not found");
+                return std::nullopt;
+            }
+
+            // read out the shaderMappingBinding and assign the raw value of the
+            // handle to the shaderData. This will server for the compatibility check
+            // of underlying meshes rendered with this shader.
+            auto* shaderMappingBinding = shaderEntity->template get<ShaderMappingBindingComponent>();
+            if (!shaderMappingBinding) {
+                logger_.error("ShaderMappingBinding expected, but not found");
+                assert(false && "ShaderMappingBinding not found");
                 return std::nullopt;
             }
 
