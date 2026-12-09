@@ -15,6 +15,8 @@ export import helios.opengl.OpenGLRenderDataResolver;
 export import helios.opengl.OpenGLRenderTargetManager;
 export import helios.opengl.OpenGLShaderCompileManager;
 export import helios.opengl.OpenGLMeshUploadManager;
+export import helios.opengl.OpenGLAttributeBufferConfigurator;
+export import helios.opengl.OpenGLVaoCache;
 export import helios.opengl.OpenGLTextureUploadManager;
 export import helios.opengl.OpenGLEnumMapper;
 export import helios.opengl.OpenGLUniformLocationCacheStrategy;
