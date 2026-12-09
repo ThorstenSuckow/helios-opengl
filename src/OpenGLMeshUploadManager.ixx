@@ -25,8 +25,15 @@ import helios.engine.rendering.mesh.commands;
 import helios.engine.rendering.mesh.components;
 import helios.engine.rendering.mesh.types;
 
+import helios.engine.rendering.vertexInput.components;
+import helios.engine.rendering.vertexInput.types;
+
+import helios.engine.rendering.shader.components;
+import helios.engine.rendering.shader.types;
+
 import helios.ecs;
 
+import helios.opengl.types;
 
 
 import helios.opengl.components.OpenGLMeshComponent;
@@ -39,6 +46,7 @@ using namespace helios::engine::rendering::mesh::commands;
 using namespace helios::engine::rendering::mesh::components;
 using namespace helios::engine::rendering::mesh;
 using namespace helios::engine::rendering::mesh::types;
+using namespace helios::engine::rendering::vertexInput::types;
 using namespace helios::engine::rendering::mesh::commands;
 using namespace helios::engine::rendering::common::types;
 using namespace helios::opengl;
@@ -54,10 +62,14 @@ export namespace helios::opengl {
      *
      * @tparam THandle Mesh handle type.
      */
-    template<typename THandle>
+    template<typename THandle, typename TRenderHandles>
     class OpenGLMeshUploadManager {
 
         using MeshEntity = ecs::entity::Entity<ecs::entity::EntityManager<THandle>>;
+        using ShaderAttributeMappingsComponent = engine::rendering::shader::components::ShaderAttributeMappingsComponent;
+        using VertexBufferLayoutComponent = engine::rendering::vertexInput::components::VertexBufferLayoutComponent;
+        using VertexAttributeFormat = engine::rendering::vertexInput::types::VertexAttributeFormat;
+        using ShaderAttributeMappings = engine::rendering::shader::types::ShaderAttributeMappings;
 
         /**
          * @brief Pending mesh handles queued for upload during `flush(...)`.
@@ -67,130 +79,42 @@ export namespace helios::opengl {
 
         inline static const Logger& logger_ = LogManager::loggerForScope(HELIOS_LOG_SCOPE);
 
-        /**
-         * @brief Derived OpenGL attribute layout information for one engine attribute type.
-         */
-        struct AttributeFormat {
-            std::uint32_t locationCount;
-            std::uint32_t componentsPerLocation;
-            std::uint32_t locationStrideBytes;
-        };
-
-        /**
-         * @brief Configures OpenGL vertex attribute pointers from one layout component.
-         *
-         * @tparam TVertexInputRate Input-rate tag (`PerVertex` or `PerInstance`).
-         * @param layoutComponent Attribute layout component to translate to OpenGL calls.
-         */
-        template<typename TVertexInputRate>
-        void buildVertexAttributeLayout(const VertexAttributeLayoutComponent<TVertexInputRate>* layoutComponent) noexcept {
-
-            const auto& active = layoutComponent->active();
-            const auto& layouts = layoutComponent->layouts();
-
-            for (std::size_t idx = 0; idx < active.size(); idx++) {
-
-                if (!active.test(idx)) {
-                    continue;
-                }
-
-                const auto& layout = layouts[idx];
-
-                const auto format = fromAttributeType(layout.attribute.type);
-
-                for (std::uint32_t i = 0; i < format.locationCount; i++) {
-                    const auto location = layout.location + i;
-
-                    glEnableVertexAttribArray(location);
-                    glVertexAttribPointer(
-                        location,
-                        format.componentsPerLocation,
-                        OpenGLEnumMapper::toOpenGLBaseType(layout.attribute.type),
-                        GL_FALSE,
-                        static_cast<GLsizei>(layout.stride),
-                        reinterpret_cast<void*>(layout.offset + (i * format.locationStrideBytes))
-                    );
-                    glVertexAttribDivisor(location, layout.divisor);
-                }
-            }
-
-        }
-
-
-        /**
-         * @brief Maps engine attribute type to OpenGL attribute format details.
-         *
-         * @param attributeType Engine-side vertex attribute type.
-         * @return Expanded format used to configure one or multiple attribute locations.
-         */
-        [[nodiscard]] AttributeFormat fromAttributeType(VertexAttributeType attributeType) const noexcept {
-
-            switch (attributeType) {
-                case VertexAttributeType::Float:
-                    return AttributeFormat{1, 1, 0};
-                case VertexAttributeType::Vec2f:
-                    return AttributeFormat{1, 2, 0};
-                case VertexAttributeType::Vec3f:
-                    return AttributeFormat{1, 3, 0};
-                case VertexAttributeType::Vec4f:
-                    return AttributeFormat{1, 4, 0};
-                case VertexAttributeType::Mat4f:
-                    return AttributeFormat{4, 4, sizeof(float) * 4};
-                default:
-                    std::unreachable();
-            }
-
-        }
 
         /**
          * @brief Uploads one mesh to GPU buffers and configures vertex attributes.
          *
+         * @param meshQueryResult
          * @param mesh Mesh entity containing upload request and mesh data.
          * @return `true` if upload succeeded, otherwise `false`.
          */
-        bool upload(MeshEntity mesh) noexcept {
+        [[nodiscard]] opengl::types::OpenGLMeshData upload(auto meshQueryResult) noexcept {
 
-            using Handle = typename MeshEntity::HandleType;
+            auto [
+                meshEntity,
+                meshDataComponent,
+                meshUploadRequestComponent,
+                vertexBufferLayoutComponent,
+                shaderMappingBindingComponent
+            ] = *meshQueryResult;
 
-            logger_.info("Uploading mesh data for MeshEntity {0}...", mesh.handle().entityId());
+            logger_.info("Uploading mesh data for MeshEntity {0}...", meshEntity.handle().entityId());
 
-            if (!mesh.template get<MeshUploadRequestComponent>()) {
-                logger_.error("MeshUpload not requested by this entity");
-                assert(false && "MeshUpload not requested by this entity");
-                return false;
-            }
-
-
-            if (mesh.template get<OpenGLMeshComponent>()) {
-                logger_.error("Mesh already has a MeshComponent");
-                assert(false && "Mesh already has a MeshComponent");
-                return false;
-            }
-
-            auto* meshDataComponent = mesh.template get<MeshDataComponent>();
             auto& meshData = meshDataComponent->meshData;
 
-            auto& openglMesh = mesh.template add<OpenGLMeshComponent>();
+            auto openglMesh = opengl::types::OpenGLMeshData{
+                .vbo = 0,
+                .ebo = 0,
+                .indexCount = static_cast<uint32_t>(meshData.indices.size()),
+                .primitiveType = OpenGLEnumMapper::toOpenGL(meshData.primitiveType)
+            };
 
-            openglMesh.data.indexCount    = static_cast<uint32_t>(meshData.indices.size());
-            openglMesh.data.primitiveType = OpenGLEnumMapper::toOpenGL(meshData.primitiveType);
+            const auto& vertexBufferLayout = vertexBufferLayoutComponent->vertexBufferLayout;
 
-            auto* vertexAttributeLayoutComponent = mesh.template get<VertexAttributeLayoutComponent<PerVertex>>();
-            assert(vertexAttributeLayoutComponent && "Expected a VertexAttributeLayoutComponent for PerVertex attributes");
-            auto* instancedAttributeLayoutComponent = mesh.template get<VertexAttributeLayoutComponent<PerInstance>>();
-
-            glGenVertexArrays(1, &openglMesh.data.vao);
-            glGenBuffers(1, &openglMesh.data.vbo);
-            glGenBuffers(1, &openglMesh.data.ebo);
-
-            if (instancedAttributeLayoutComponent) {
-                glGenBuffers(1, &openglMesh.data.instanceVbo);
-            }
-
-            glBindVertexArray(openglMesh.data.vao);
+            glGenBuffers(1, &openglMesh.vbo);
+            glGenBuffers(1, &openglMesh.ebo);
 
             // vertex buffer
-            glBindBuffer(GL_ARRAY_BUFFER, openglMesh.data.vbo);
+            glBindBuffer(GL_ARRAY_BUFFER, openglMesh.vbo);
             glBufferData(
                 GL_ARRAY_BUFFER,
                 meshData.vertices.size() * sizeof(Vertex),
@@ -199,7 +123,7 @@ export namespace helios::opengl {
             );
 
             // element buffer
-            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, openglMesh.data.ebo);
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, openglMesh.ebo);
             glBufferData(
                 GL_ELEMENT_ARRAY_BUFFER,
                 meshData.indices.size() * sizeof(unsigned int),
@@ -207,54 +131,65 @@ export namespace helios::opengl {
                 GL_STATIC_DRAW
             );
 
-            // per instance buffer
-            buildVertexAttributeLayout<PerVertex>(vertexAttributeLayoutComponent);
-            mesh.template remove<VertexAttributeLayoutComponent<PerVertex>>();
-
-            if (instancedAttributeLayoutComponent) {
-                glBindBuffer(GL_ARRAY_BUFFER, openglMesh.data.instanceVbo);
-                buildVertexAttributeLayout<PerInstance>(instancedAttributeLayoutComponent);
-                mesh.template remove<VertexAttributeLayoutComponent<PerInstance>>();
-            }
-
-            mesh.template remove<MeshDataComponent>();
-
-
-            glBindVertexArray(0);
             glBindBuffer(GL_ARRAY_BUFFER, 0);
-            return true;
+            return openglMesh;
         }
+
+        using MeshQuery = entity::query::Query<
+            typename TRenderHandles::MeshHandle,
+            entity::ReadSet<
+                MeshDataComponent,
+                MeshUploadRequestComponent,
+                VertexBufferLayoutComponent,
+                engine::rendering::shader::components::ShaderMappingBindingComponent<
+                    typename TRenderHandles::ShaderMappingHandle
+                >
+            >,
+            entity::WriteSet<
+                MeshUploadRequestComponent,
+                MeshDataComponent,
+                OpenGLMeshComponent,
+                VertexBufferLayoutComponent
+            >,
+        entity::query::Filter<entity::query::IsActive>
+        >;
+
+
 
         public:
 
 
         /**
          * @brief Uploads all queued meshes and clears processed queue entries.
-         *
-         * @param updateContext Frame-local update context.
+
          */
-        bool execute(entity::EntityManager<THandle>& entityManager)  noexcept {
+        bool execute(MeshQuery meshQuery)  noexcept {
 
             if (meshHandles_.empty()) {
                 return true;
             }
 
             for (const auto& sourceHandle : meshHandles_) {
-                auto meshEntity = entityManager.entity(sourceHandle);
 
-                if (!meshEntity) {
+                auto meshResult = meshQuery.get(sourceHandle);
+                if (!meshResult) {
                     logger_.error("Could not find mesh entity");
                     assert(false && "Could not find mesh entity");
                     continue;
                 }
 
-                if (!upload(*meshEntity)) {
-                    logger_.error("Could not compile mesh");
-                    return false;
-                }
+                auto [
+                    meshEntity,
+                    meshDataComponent,
+                    meshUploadRequestComponent,
+                    vertexBufferLayoutComponent,
+                    shaderMappingBindingComponent
+                ] = *meshResult;
 
-                meshEntity->template remove<MeshUploadRequestComponent>();
+                auto openGLMesh = upload(meshResult);
 
+                meshEntity.template remove<MeshUploadRequestComponent>();
+                meshEntity.template add<OpenGLMeshComponent>(std::move(openGLMesh));
             }
 
             meshHandles_.clear();
