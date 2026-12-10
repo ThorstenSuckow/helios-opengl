@@ -317,8 +317,8 @@ export namespace helios::opengl {
             if (vaoData == nullptr) {
                 auto newVaoData = attributeBufferConfigurator_.configure(attributeBufferData, currentMeshData_);
                 newVaoData.version = OpenGLVaoVersion::from(vaoKey);
-                vaoCache_.set(vaoKey, std::move(newVaoData));
                 currentVaoData_ = newVaoData;
+                vaoCache_.set(vaoKey, std::move(newVaoData));
             } else if (*vaoData != currentVaoData_) {
                 currentVaoData_ = *vaoData;
             }
@@ -337,6 +337,29 @@ export namespace helios::opengl {
         }
 
 
+        void renderData(const std::span<const DrawData> drawData) noexcept {
+            if (currentMeshData_ == nullMeshData_) {
+                assert(false && "renderBatch called without a valid mesh batch");
+                return;
+            }
+
+            if (currentVaoData_ == nullVaoData_) {
+                assert(false && "renderBatch called without a valid VAO");
+                return;
+            }
+
+            if (drawData.empty()) {
+                return;
+            }
+
+            if (currentVaoData_.instanceVbo) {
+                renderInstanced(drawData);
+            } else {
+                renderNonInstanced(drawData);
+            }
+        }
+
+
         /**
          * @brief Renders non-instanced draw contexts.
          *
@@ -346,12 +369,12 @@ export namespace helios::opengl {
          * @tparam THandle Scene member handle type contained in render contexts.
          * @param sceneMemberRenderContexts Non-instanced draw contexts.
          */
-        void renderBatch(const std::span<const DrawData> sceneMemberRenderContexts) noexcept {
+        void renderNonInstanced(const std::span<const DrawData> sceneMemberRenderContexts) noexcept {
 
 
             for (auto& renderContext : sceneMemberRenderContexts) {
 
-                drawUniformValueBag_.set<ModelMatrixUniform>(renderContext.worldMatrix);
+                drawUniformValueBag_.set<ModelMatrixUniform>(renderContext.modelMatrix);
                 OpenGLUniformWriter::write(currentShaderData_.drawWriteOperations, drawUniformValueBag_);
                 glDrawElements(
                     currentMeshData_.primitiveType,
@@ -373,7 +396,7 @@ export namespace helios::opengl {
          * @tparam THandle Scene member handle type used by `InstanceData`.
          * @param instanceData Per-instance payload for instanced rendering.
          */
-        void renderBatch(const std::span<const InstanceData> instanceData) const noexcept {
+        void renderInstanced(const std::span<const DrawData> instanceData) const noexcept {
 
             const auto instanceSize = instanceData.size();
 
@@ -391,7 +414,7 @@ export namespace helios::opengl {
 
             glBufferData(
                 GL_ARRAY_BUFFER,
-                static_cast<GLsizeiptr>(instanceSize * sizeof(InstanceData)),
+                static_cast<GLsizeiptr>(instanceSize * sizeof(DrawData)),
                 instanceData.data(),
                 GL_DYNAMIC_DRAW);
 
