@@ -93,8 +93,7 @@ export namespace helios::opengl {
                 meshEntity,
                 meshDataComponent,
                 meshUploadRequestComponent,
-                vertexBufferLayoutComponent,
-                shaderMappingBindingComponent
+                vertexBufferLayoutComponent
             ] = *meshQueryResult;
 
             logger_.info("Uploading mesh data for MeshEntity {0}...", meshEntity.handle().entityId());
@@ -140,10 +139,7 @@ export namespace helios::opengl {
             entity::ReadSet<
                 MeshDataComponent,
                 MeshUploadRequestComponent,
-                VertexBufferLayoutComponent,
-                engine::rendering::shader::components::ShaderMappingBindingComponent<
-                    typename TRenderHandles::ShaderMappingHandle
-                >
+                VertexBufferLayoutComponent
             >,
             entity::WriteSet<
                 MeshUploadRequestComponent,
@@ -182,8 +178,7 @@ export namespace helios::opengl {
                     meshEntity,
                     meshDataComponent,
                     meshUploadRequestComponent,
-                    vertexBufferLayoutComponent,
-                    shaderMappingBindingComponent
+                    vertexBufferLayoutComponent
                 ] = *meshResult;
 
                 auto openGLMesh = upload(meshResult);
