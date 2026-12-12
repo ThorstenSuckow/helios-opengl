@@ -66,10 +66,10 @@ export namespace helios::opengl {
     class OpenGLMeshUploadManager {
 
         using MeshEntity = ecs::entity::Entity<ecs::entity::EntityManager<THandle>>;
-        using ShaderAttributeMappingsComponent = engine::rendering::shader::components::ShaderAttributeMappingsComponent;
+        using AttributeMappingsComponent = engine::rendering::shader::components::AttributeMappingsComponent;
         using VertexBufferLayoutComponent = engine::rendering::vertexInput::components::VertexBufferLayoutComponent;
         using VertexAttributeFormat = engine::rendering::vertexInput::types::VertexAttributeFormat;
-        using ShaderAttributeMappings = engine::rendering::shader::types::ShaderAttributeMappings;
+        using AttributeMappings = engine::rendering::shader::types::AttributeMappings;
 
         /**
          * @brief Pending mesh handles queued for upload during `flush(...)`.

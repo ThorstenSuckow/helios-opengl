@@ -62,10 +62,10 @@ export namespace helios::opengl {
      */
     class OpenGLAttributeBufferConfigurator {
 
-        using ShaderAttributeMappingsComponent = engine::rendering::shader::components::ShaderAttributeMappingsComponent;
+        using AttributeMappingsComponent = engine::rendering::shader::components::AttributeMappingsComponent;
         using VertexBufferLayoutComponent = engine::rendering::vertexInput::components::VertexBufferLayoutComponent;
         using VertexAttributeFormat = VertexAttributeFormat;
-        using ShaderAttributeMappings = engine::rendering::shader::types::ShaderAttributeMappings;
+        using AttributeMappings = engine::rendering::shader::types::AttributeMappings;
         using AttributeBufferData = engine::rendering::vertexInput::AttributeBufferData;
 
         using OpenGLMeshData = types::OpenGLMeshData;
@@ -84,7 +84,7 @@ export namespace helios::opengl {
          */
         void configureBufferAttributes(
             const VertexBufferLayout* vertexBufferLayout,
-            const ShaderAttributeMappings& shaderAttributeMappings
+            const AttributeMappings& shaderAttributeMappings
         ) noexcept {
 
             const auto& activeVertexAttributeLayouts = vertexBufferLayout->active();
