@@ -128,10 +128,22 @@ export namespace helios::opengl {
             auto* shaderSourceComponent = shader.template get<ShaderSourceComponent>();
 
 
-            const bool loaded = load(
-                shaderSourceComponent->vertexShaderPath,
-                shaderSourceComponent->fragmentShaderPath,
-                vertexShaderSource_, fragmentShaderSource_, fileReader);
+            bool loaded = false;
+
+            if (shaderSourceComponent->vertexShaderPath.find("#version") != std::string::npos &&
+                shaderSourceComponent->fragmentShaderPath.find("#version") != std::string::npos) {
+                logger_.debug("Assuming source is provided directly, not a file path");
+                vertexShaderSource_ = shaderSourceComponent->vertexShaderPath;
+                fragmentShaderSource_ = shaderSourceComponent->fragmentShaderPath;
+                loaded = true;
+            } else {
+                loaded = load(
+                    shaderSourceComponent->vertexShaderPath,
+                    shaderSourceComponent->fragmentShaderPath,
+                    vertexShaderSource_, fragmentShaderSource_, fileReader
+                );
+            }
+
 
             if (!loaded) {
                 logger_.error("Could not load shader files");
