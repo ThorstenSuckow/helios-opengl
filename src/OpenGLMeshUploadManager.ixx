@@ -20,7 +20,7 @@ export module helios.opengl.OpenGLMeshUploadManager;
 import helios.core.log;
 import helios.core.io;
 
-import helios.engine.rendering.common.types.Vertex;
+import helios.engine.rendering.common.types;
 import helios.engine.rendering.mesh.commands;
 import helios.engine.rendering.mesh.components;
 import helios.engine.rendering.mesh.types;

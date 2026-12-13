@@ -14,7 +14,7 @@ export module helios.opengl.OpenGLTextureUploadManager;
 import helios.core.log;
 import helios.core.io;
 
-import helios.engine.rendering.common.types.Vertex;
+import helios.engine.rendering.common.types;
 import helios.engine.rendering.texture.commands;
 import helios.engine.rendering.texture.components;
 
