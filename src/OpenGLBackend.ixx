@@ -104,7 +104,28 @@ export namespace helios::opengl {
         OpenGLAttributeBufferConfigurator attributeBufferConfigurator_{};
         OpenGLVaoCache vaoCache_{};
 
-        /**
+
+        struct OpenGLRenderTargetToTextureMap {
+            std::vector<std::uint32_t> map_;
+
+            void set(const std::uint32_t renderTargetId, const std::uint32_t textureId) {
+                if (renderTargetId >= map_.size()) {
+                    map_.resize(renderTargetId + 1, 0);
+                }
+                map_[renderTargetId] = textureId;
+            }
+
+            [[nodiscard]] std::uint32_t get(const std::uint32_t renderTargetId) const {
+                if (renderTargetId >= map_.size()) {
+                    return 0;
+                }
+                return map_[renderTargetId];
+            }
+        };
+
+        OpenGLRenderTargetToTextureMap renderTargetToTextureMap_{};
+
+         /**
          * @brief Applies clear color and clear mask based on optional components.
          */
         void clearColor(const types::OpenGLClearColorData& clearColorData) noexcept {
@@ -135,20 +156,47 @@ export namespace helios::opengl {
 
             currentRenderTargetData_ = renderTargetData;
 
-            const auto renderTargetId = renderTargetData.renderTargetId;
+            const auto renderTargetSize = renderTargetData.renderTargetSize;
+            auto renderTargetId = renderTargetData.renderTargetId;
 
             glBindFramebuffer(GL_FRAMEBUFFER, renderTargetId);
 
+            if (renderTargetId != 0) {
+                std::uint32_t texColorBuffer = renderTargetToTextureMap_.get(renderTargetId);
+
+                if (!texColorBuffer) {
+                    glGenTextures(1, &texColorBuffer);
+                    renderTargetToTextureMap_.set(renderTargetId, texColorBuffer);
+                }
+
+                glBindTexture(GL_TEXTURE_2D, texColorBuffer);
+                glTexImage2D(
+                    GL_TEXTURE_2D,
+                    0,
+                    GL_RGB,
+                    static_cast<int>(renderTargetSize[0]),
+                    static_cast<int>(renderTargetSize[1]),
+                    0,
+                    GL_RGB,
+                    GL_UNSIGNED_BYTE,
+                    NULL
+                );
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+                glBindTexture(GL_TEXTURE_2D, 0);
+
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texColorBuffer, 0);
+            }
+
+
             #ifdef HELIOS_DEBUG
-            const auto isValidRenderTarget = renderTargetId == 0 ||
+            const auto isValidRenderTarget =  renderTargetId == 0 ||
                 (glIsFramebuffer(renderTargetId) == GL_TRUE && glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE);
             if (!isValidRenderTarget) {
-                logger_.error("RenderTargetEntity with EntityId {0} undefined.", renderTargetId);
+                logger_.error("RenderTargetEntity with EntityId {0} seems to be unknown.", renderTargetId);
                 assert(isValidRenderTarget && "RenderTargetEntity EntityId does not seem to be a valid id.");
             }
             #endif
-
-            auto renderTargetSize = renderTargetData.renderTargetSize;
 
             glViewport(0, 0,
                 static_cast<int>(renderTargetSize[0]),
@@ -241,7 +289,15 @@ export namespace helios::opengl {
          * @param textureData
          */
         void beginTextureBatch(const types::OpenGLTextureData& textureData) noexcept {
-            glBindTexture(GL_TEXTURE_2D, textureData.textureId);
+            glActiveTexture(GL_TEXTURE0);
+            materialUniformValueBag_.set<ColorTextureUniform>(0);
+
+            if (textureData.renderTargetSourceId != 0) {
+                const auto textureId = renderTargetToTextureMap_.get(textureData.renderTargetSourceId);
+                glBindTexture(GL_TEXTURE_2D, textureId);
+            } else {
+                glBindTexture(GL_TEXTURE_2D, textureData.textureId);
+            }
         }
 
         /**
@@ -259,8 +315,9 @@ export namespace helios::opengl {
         void beginMaterialBatch(const types::OpenGLMaterialData& materialData) noexcept {
             if (materialData.baseColor) {
                 materialUniformValueBag_.set<MaterialBaseColorUniform>(*materialData.baseColor);
-                OpenGLUniformWriter::write(currentShaderData_.materialWriteOperations, materialUniformValueBag_);
             }
+
+            OpenGLUniformWriter::write(currentShaderData_.materialWriteOperations, materialUniformValueBag_);
         }
 
         /**
