@@ -20,6 +20,7 @@ import helios.engine.spatial.components;
 import helios.engine.rendering.common.components;
 import helios.engine.rendering.shader.types;
 import helios.engine.rendering.shader.components;
+import helios.engine.rendering.texture.components;
 import helios.engine.rendering.vertexInput.types;
 import helios.engine.rendering.vertexInput.components;
 
@@ -48,6 +49,7 @@ export namespace helios::opengl {
 
         using ShaderMappingBindingComponent = engine::rendering::shader::components::ShaderMappingBindingComponent<ShaderMappingHandle>;
 
+        using TextureFromRenderTargetComponent = rendering::TextureFromRenderTargetComponent<TRenderHandles>;
 
     private:
         template<typename THandle>
@@ -233,13 +235,19 @@ export namespace helios::opengl {
             }
 
             auto* openglTexture = textureEntity->template get<components::OpenGLTextureComponent>();
+            const std::uint32_t textureId = openglTexture ? openglTexture->textureId : 0;
+
             if (!openglTexture) {
-                logger_.error("OpenGLTexture expected, but not found");
-                assert(false && "OpenGLTexture not found");
-                return std::nullopt;
+                auto* fromRenderTargetCmp  = textureEntity->template get<TextureFromRenderTargetComponent>();
+                if (!fromRenderTargetCmp) {
+                    logger_.error("OpenGLTexture or TextureFromRenderTargetComponent expected, but not found");
+                    assert(false && "OpenGLTexture or TextureFromRenderTargetComponent not found");
+                    return std::nullopt;
+                }
+                textureData.renderTargetSourceId = fromRenderTargetCmp->renderTargetId();
             }
 
-            textureData.textureId = openglTexture->textureId;
+            textureData.textureId = textureId;
 
             return textureData;
         }

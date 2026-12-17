@@ -21,6 +21,9 @@ export namespace helios::opengl::commands {
          */
         TRenderTargetHandle renderTargetHandle;
 
+        bool isWindowRenderTarget = false;
+
+
     };
 }
 

@@ -21,11 +21,14 @@ using namespace helios::opengl::commands;
 export namespace helios::opengl::systems {
 
 
-    template<typename TWindowHandle, typename TRenderHandles>
+    template<typename TRenderHandles>
     class OpenGLAssignRenderTargetIdSystem {
 
+        using RequestRenderTargetIdComponent = helios::engine::RequestRenderTargetIdComponent;
+        using RenderTargetHandle = typename TRenderHandles::RenderTargetHandle;
+
         template<typename TRead, typename TWrite, typename TFilter>
-        using Query = ecs::entity::query::Query<TWindowHandle, TRead, TWrite, TFilter>;
+        using Query = ecs::entity::query::Query<RenderTargetHandle, TRead, TWrite, TFilter>;
 
         template<typename ... TReads>
         using Read = ecs::entity::ReadSet<TReads...>;
@@ -33,9 +36,7 @@ export namespace helios::opengl::systems {
         template<typename ... TWrites>
         using Write = ecs::entity::WriteSet<TWrites...>;
 
-        using RenderTargetHandle = typename TRenderHandles::RenderTargetHandle;
-        using RenderTargetBindingComponent =
-            engine::rendering::common::components::RenderTargetBindingComponent<TRenderHandles>;
+
 
     public:
 
@@ -43,16 +44,17 @@ export namespace helios::opengl::systems {
 
         void update(
             Query<
-                Read<WindowCreateRequestComponent, RenderTargetBindingComponent>,
+                Read<RequestRenderTargetIdComponent>,
                 Write<>,
                 ecs::entity::query::Filter<ecs::entity::query::IsActive>
             > query,
             CommandBuffer& cmdBuffer
         ) noexcept {
 
-            for (auto [entity, request, binding] : query) {
+            for (auto [entity, request] : query) {
                 cmdBuffer.template add<OpenGLAssignRenderTargetIdCommand<RenderTargetHandle>>(
-                    binding->targetHandle()
+                    entity.handle(),
+                    request->isWindowRenderTarget
                 );
             }
         }

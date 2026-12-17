@@ -14,6 +14,8 @@ export namespace helios::opengl::types {
     struct OpenGLTextureData {
 
         std::uint32_t textureId = 0;
+        std::uint32_t renderTargetSourceId = 0;
+
     };
 
 
