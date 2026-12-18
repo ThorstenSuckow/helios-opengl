@@ -289,8 +289,10 @@ export namespace helios::opengl {
          * @param textureData
          */
         void beginTextureBatch(const types::OpenGLTextureData& textureData) noexcept {
+
             glActiveTexture(GL_TEXTURE0);
             materialUniformValueBag_.set<ColorTextureUniform>(0);
+            OpenGLUniformWriter::write(currentShaderData_.materialWriteOperations, materialUniformValueBag_);
 
             if (textureData.renderTargetSourceId != 0) {
                 const auto textureId = renderTargetToTextureMap_.get(textureData.renderTargetSourceId);
@@ -315,9 +317,8 @@ export namespace helios::opengl {
         void beginMaterialBatch(const types::OpenGLMaterialData& materialData) noexcept {
             if (materialData.baseColor) {
                 materialUniformValueBag_.set<MaterialBaseColorUniform>(*materialData.baseColor);
+                OpenGLUniformWriter::write(currentShaderData_.materialWriteOperations, materialUniformValueBag_);
             }
-
-            OpenGLUniformWriter::write(currentShaderData_.materialWriteOperations, materialUniformValueBag_);
         }
 
         /**
