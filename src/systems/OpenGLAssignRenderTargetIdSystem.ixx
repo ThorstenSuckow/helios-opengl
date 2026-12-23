@@ -13,6 +13,7 @@ import helios.ecs.entity.query.Query;
 
 import helios.engine.platform.window.components.WindowCreateRequestComponent;
 import helios.engine.rendering.common.components;
+import helios.engine.rendering.renderTarget.components;
 import helios.opengl.commands.OpenGLAssignRenderTargetIdCommand;
 
 using namespace helios::engine::platform::window::components;
@@ -24,7 +25,7 @@ export namespace helios::opengl::systems {
     template<typename TRenderHandles>
     class OpenGLAssignRenderTargetIdSystem {
 
-        using RequestRenderTargetIdComponent = helios::engine::RequestRenderTargetIdComponent;
+        using RequestRenderTargetIdComponent = helios::rendering::RequestRenderTargetIdComponent;
         using RenderTargetHandle = typename TRenderHandles::RenderTargetHandle;
 
         template<typename TRead, typename TWrite, typename TFilter>
