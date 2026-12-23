@@ -18,6 +18,7 @@ import helios.engine.scene.components;
 
 import helios.engine.spatial.components;
 import helios.engine.rendering.common.components;
+import helios.engine.rendering.renderTarget.components;
 import helios.engine.rendering.shader.types;
 import helios.engine.rendering.shader.components;
 import helios.engine.rendering.texture.components;
@@ -39,6 +40,7 @@ export namespace helios::opengl {
 
     public:
         using RenderTargetHandle = typename TRenderHandles::RenderTargetHandle;
+        using RenderPassHandle = typename TRenderHandles::RenderPassHandle;
         using ViewportHandle = typename TRenderHandles::ViewportHandle;
         using ShaderHandle = typename TRenderHandles::ShaderHandle;
         using TextureHandle = typename TRenderHandles::TextureHandle;
@@ -47,9 +49,10 @@ export namespace helios::opengl {
         using CameraHandle = typename TRenderHandles::CameraHandle;
         using ShaderMappingHandle = typename TRenderHandles::ShaderMappingHandle;
 
+        using TextureBindingComponent = rendering::TextureBindingComponent<TRenderHandles>;
         using ShaderMappingBindingComponent = engine::rendering::shader::components::ShaderMappingBindingComponent<ShaderMappingHandle>;
 
-        using TextureFromRenderTargetComponent = rendering::TextureFromRenderTargetComponent<TRenderHandles>;
+        using RenderTargetBindingComponent = rendering::RenderTargetBindingComponent<TRenderHandles>;
 
     private:
         template<typename THandle>
@@ -115,11 +118,12 @@ export namespace helios::opengl {
     public:
 
         [[nodiscard]] std::optional<types::OpenGLRenderTargetData> resolveRenderTargetData(
-            EntityManager<RenderTargetHandle>& entityManager, const RenderTargetHandle renderTargetHandle) noexcept {
+            EntityManager<RenderTargetHandle>& renderTargetEntityManager,
+            const RenderTargetHandle renderTargetHandle) noexcept {
 
             types::OpenGLRenderTargetData renderTargetData{};
 
-            auto renderTargetEntity = entityManager.entity(renderTargetHandle);
+            auto renderTargetEntity = renderTargetEntityManager.entity(renderTargetHandle);
 
             if (!renderTargetEntity) {
                 logger_.error("Missing RenderTargetEntity for handle {0}.", renderTargetHandle.entityId());
@@ -223,7 +227,10 @@ export namespace helios::opengl {
         }
 
         [[nodiscard]] std::optional<types::OpenGLTextureData> resolveTextureData(
-            const TextureHandle textureHandle, EntityManager<TextureHandle>& entityManager) noexcept {
+            const TextureHandle textureHandle,
+            EntityManager<TextureHandle>& entityManager,
+            EntityManager<RenderTargetHandle>& renderTargetEntityManager
+        ) noexcept {
 
             types::OpenGLTextureData textureData{};
 
@@ -238,13 +245,25 @@ export namespace helios::opengl {
             const std::uint32_t textureId = openglTexture ? openglTexture->textureId : 0;
 
             if (!openglTexture) {
-                auto* fromRenderTargetCmp  = textureEntity->template get<TextureFromRenderTargetComponent>();
+                auto* fromRenderTargetCmp  = textureEntity->template get<RenderTargetBindingComponent>();
                 if (!fromRenderTargetCmp) {
                     logger_.error("OpenGLTexture or TextureFromRenderTargetComponent expected, but not found");
                     assert(false && "OpenGLTexture or TextureFromRenderTargetComponent not found");
                     return std::nullopt;
                 }
-                textureData.renderTargetSourceId = fromRenderTargetCmp->renderTargetId();
+                auto renderTargetEntity = renderTargetEntityManager.entity(fromRenderTargetCmp->targetHandle());
+                if (!renderTargetEntity) {
+                    logger_.error("RenderTargetEntity expected, but not found");
+                    assert(false && "RenderTargetEntity not found");
+                    return std::nullopt;
+                }
+                auto* openGlRenderTargetCmp = renderTargetEntity->template get<components::OpenGLRenderTargetIdComponent>();
+                if (!openGlRenderTargetCmp) {
+                    logger_.error("OpenGLRenderTargetIdComponent expected, but not found");
+                    assert(false && "OpenGLRenderTargetIdComponent not found");
+                    return std::nullopt;
+                }
+                textureData.renderTargetId = openGlRenderTargetCmp->value();
             }
 
             textureData.textureId = textureId;

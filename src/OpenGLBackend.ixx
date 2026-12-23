@@ -123,6 +123,12 @@ export namespace helios::opengl {
             }
         };
 
+        /**
+         * @brief Maintains the color textures that where produced by render targets.
+         *
+         * If a texture has a renderTargetId, it is assumed that the produced result is
+         * used for rendering.
+         */
         OpenGLRenderTargetToTextureMap renderTargetToTextureMap_{};
 
          /**
@@ -158,32 +164,33 @@ export namespace helios::opengl {
 
             const auto renderTargetSize = renderTargetData.renderTargetSize;
             auto renderTargetId = renderTargetData.renderTargetId;
+            std::uint32_t texColorBuffer = 0;
 
             glBindFramebuffer(GL_FRAMEBUFFER, renderTargetId);
 
             if (renderTargetId != 0) {
-                std::uint32_t texColorBuffer = renderTargetToTextureMap_.get(renderTargetId);
+                texColorBuffer = renderTargetToTextureMap_.get(renderTargetId);
 
                 if (!texColorBuffer) {
                     glGenTextures(1, &texColorBuffer);
                     renderTargetToTextureMap_.set(renderTargetId, texColorBuffer);
+
+                    glBindTexture(GL_TEXTURE_2D, texColorBuffer);
+                    glTexImage2D(
+                        GL_TEXTURE_2D,
+                        0,
+                        GL_RGB,
+                        static_cast<int>(renderTargetSize[0]),
+                        static_cast<int>(renderTargetSize[1]),
+                        0,
+                        GL_RGB,
+                        GL_UNSIGNED_BYTE,
+                        NULL
+                    );
+                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
                 }
 
-                glBindTexture(GL_TEXTURE_2D, texColorBuffer);
-                glTexImage2D(
-                    GL_TEXTURE_2D,
-                    0,
-                    GL_RGB,
-                    static_cast<int>(renderTargetSize[0]),
-                    static_cast<int>(renderTargetSize[1]),
-                    0,
-                    GL_RGB,
-                    GL_UNSIGNED_BYTE,
-                    NULL
-                );
-                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-                glBindTexture(GL_TEXTURE_2D, 0);
 
                 glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texColorBuffer, 0);
             }
@@ -294,8 +301,8 @@ export namespace helios::opengl {
             materialUniformValueBag_.set<ColorTextureUniform>(0);
             OpenGLUniformWriter::write(currentShaderData_.materialWriteOperations, materialUniformValueBag_);
 
-            if (textureData.renderTargetSourceId != 0) {
-                const auto textureId = renderTargetToTextureMap_.get(textureData.renderTargetSourceId);
+            if (textureData.renderTargetId != 0) {
+                const auto textureId = renderTargetToTextureMap_.get(textureData.renderTargetId);
                 glBindTexture(GL_TEXTURE_2D, textureId);
             } else {
                 glBindTexture(GL_TEXTURE_2D, textureData.textureId);

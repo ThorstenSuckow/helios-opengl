@@ -17,8 +17,7 @@ import helios.ecs;
 import helios.opengl.commands.OpenGLAssignRenderTargetIdCommand;
 import helios.opengl.components.OpenGLRenderTargetIdComponent;
 
-import helios.engine.rendering.common.components;
-import helios.engine.rendering.texture.components;
+import helios.engine.rendering.renderTarget.components;
 
 using namespace helios::core::log;
 using namespace helios::opengl::commands;
@@ -44,10 +43,8 @@ export namespace helios::opengl {
         using RenderTargetHandle = typename TRenderHandles::RenderTargetHandle;
         using TextureHandle = typename TRenderHandles::TextureHandle;
 
-        using RequestRenderTargetIdComponent = helios::engine::RequestRenderTargetIdComponent;
+        using RequestRenderTargetIdComponent = helios::rendering::RequestRenderTargetIdComponent;
         using Command = OpenGLAssignRenderTargetIdCommand<typename TRenderHandles::RenderTargetHandle>;
-
-        using TextureFromRenderTargetComponent = helios::rendering::TextureFromRenderTargetComponent<TRenderHandles>;
 
         /**
          * @brief Pending commands, processed in `execute(...)`.
@@ -61,12 +58,7 @@ export namespace helios::opengl {
          * @brief Assigns the default framebuffer id (0) to all queued render targets.
          */
         bool execute(
-            ecs::entity::query::Query<
-                TextureHandle,
-                ecs::entity::ReadSet<TextureFromRenderTargetComponent>,
-                ecs::entity::WriteSet<TextureFromRenderTargetComponent>,
-                ecs::entity::query::Filter<ecs::entity::query::IsActive>
-            > query,
+
             entity::EntityManager<RenderTargetHandle>& entityManager
         ) noexcept {
 
@@ -97,29 +89,6 @@ export namespace helios::opengl {
 
                 renderTargetEntity->template remove<RequestRenderTargetIdComponent>();
             }
-
-            for (auto [textureEntity , textureFromRenderTarget] : query) {
-                auto renderTargetHandle = textureFromRenderTarget->targetHandle();
-
-                auto renderTargetEntity = entityManager.entity(renderTargetHandle);
-
-                if (!renderTargetEntity) {
-                    logger_.error("Could not find render target entity");
-                    assert(false && "Could not find render target entity");
-                    continue;
-                }
-
-                auto* cmp = renderTargetEntity->template get<OpenGLRenderTargetIdComponent>();
-                if (!cmp) {
-                    logger_.error("Could not find render target entity");
-                    assert(false && "Could not find render target entity");
-                    continue;
-                }
-                textureEntity.template track<TextureFromRenderTargetComponent>()->setRenderTargetId(
-                    cmp->value()
-                );
-            }
-
 
             commands_.clear();
             return true;
