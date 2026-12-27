@@ -78,9 +78,15 @@ export namespace helios::opengl {
                             glUniform4fv(location, 1,
                                 helios::math::value_ptr(uniformValueBag.template get<MaterialBaseColorUniform>()));
                         }
-                    case UniformSemantics::ColorTexture:
-                        if (uniformValueBag.template has<ColorTextureUniform>()) {
-                            glUniform1i(location, uniformValueBag.template get<ColorTextureUniform>());
+                    break;
+                    case UniformSemantics::InputTexture0:
+                        if (uniformValueBag.template has<InputTexture0Uniform>()) {
+                            glUniform1i(location, uniformValueBag.template get<InputTexture0Uniform>());
+                        }
+                    break;
+                    case UniformSemantics::InputTexture1:
+                        if (uniformValueBag.template has<InputTexture1Uniform>()) {
+                            glUniform1i(location, uniformValueBag.template get<InputTexture1Uniform>());
                         }
                     break;
                     default:

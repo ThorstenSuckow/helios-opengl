@@ -189,6 +189,9 @@ export namespace helios::opengl {
                     );
                     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
                     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
                 }
 
 
@@ -257,7 +260,7 @@ export namespace helios::opengl {
             glScissor(x, y, width, height);
             glEnable(GL_SCISSOR_TEST);
 
-            clearColor(viewportData.clearColorData);
+           // clearColor(viewportData.clearColorData);
         }
 
         /**
@@ -295,24 +298,39 @@ export namespace helios::opengl {
          *
          * @param textureData
          */
-        void beginTextureBatch(const types::OpenGLTextureData& textureData) noexcept {
+        void beginTextureSetBatch(const types::OpenGLTextureSetData& textureSetData) noexcept {
 
-            glActiveTexture(GL_TEXTURE0);
-            materialUniformValueBag_.set<ColorTextureUniform>(0);
+            std::uint8_t textureUnit = 0;
+
+            for (const auto& textureData : textureSetData.textureData()) {
+
+                glActiveTexture(GL_TEXTURE0 + textureUnit);
+                if (textureUnit == 0) {
+                    materialUniformValueBag_.set<InputTexture0Uniform>(textureUnit);
+                } else if (textureUnit == 1) {
+                    materialUniformValueBag_.set<InputTexture1Uniform>(textureUnit);
+                }
+
+                if (textureData.renderTargetId != 0) {
+                    const auto textureId = renderTargetToTextureMap_.get(textureData.renderTargetId);
+                    glBindTexture(GL_TEXTURE_2D, textureId);
+                } else {
+                    glBindTexture(GL_TEXTURE_2D, textureData.textureId);
+                }
+
+                ++textureUnit;
+            }
+
+
             OpenGLUniformWriter::write(currentShaderData_.materialWriteOperations, materialUniformValueBag_);
 
-            if (textureData.renderTargetId != 0) {
-                const auto textureId = renderTargetToTextureMap_.get(textureData.renderTargetId);
-                glBindTexture(GL_TEXTURE_2D, textureId);
-            } else {
-                glBindTexture(GL_TEXTURE_2D, textureData.textureId);
-            }
+
         }
 
         /**
          * @brief Ends the texture batch und unbinds the current texture.
          */
-        void endTextureBatch() noexcept {
+        void endTextureSetBatch() noexcept {
             glBindTexture(GL_TEXTURE_2D, 0);
         }
 

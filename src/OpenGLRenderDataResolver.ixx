@@ -44,12 +44,13 @@ export namespace helios::opengl {
         using ViewportHandle = typename TRenderHandles::ViewportHandle;
         using ShaderHandle = typename TRenderHandles::ShaderHandle;
         using TextureHandle = typename TRenderHandles::TextureHandle;
+        using TextureSetHandle = typename TRenderHandles::TextureSetHandle;
         using MaterialHandle = typename TRenderHandles::MaterialHandle;
         using MeshHandle = typename TRenderHandles::MeshHandle;
         using CameraHandle = typename TRenderHandles::CameraHandle;
         using ShaderMappingHandle = typename TRenderHandles::ShaderMappingHandle;
 
-        using TextureBindingComponent = rendering::TextureBindingComponent<TRenderHandles>;
+        using TextureBindingsComponent = rendering::TextureBindingsComponent<TRenderHandles>;
         using ShaderMappingBindingComponent = engine::rendering::shader::components::ShaderMappingBindingComponent<ShaderMappingHandle>;
 
         using RenderTargetBindingComponent = rendering::RenderTargetBindingComponent<TRenderHandles>;
@@ -226,49 +227,69 @@ export namespace helios::opengl {
             return shaderData;
         }
 
-        [[nodiscard]] std::optional<types::OpenGLTextureData> resolveTextureData(
-            const TextureHandle textureHandle,
+        [[nodiscard]] std::optional<types::OpenGLTextureSetData> resolveTextureSetData(
+            const TextureSetHandle textureSetHandle,
+            EntityManager<TextureSetHandle>& textureSetEntityManager,
             EntityManager<TextureHandle>& entityManager,
             EntityManager<RenderTargetHandle>& renderTargetEntityManager
         ) noexcept {
 
-            types::OpenGLTextureData textureData{};
-
-            auto textureEntity = entityManager.entity(textureHandle);
-            if (!textureEntity) {
-                logger_.error("TextureEntity expected, but not found");
-                assert(false && "TextureEntity not found");
+            auto textureSetEntity = textureSetEntityManager.entity(textureSetHandle);
+            if (!textureSetEntity) {
+                logger_.error("TextureSetEntity expected, but not found");
+                assert(false && "TextureSetEntity not found");
                 return std::nullopt;
             }
 
-            auto* openglTexture = textureEntity->template get<components::OpenGLTextureComponent>();
-            const std::uint32_t textureId = openglTexture ? openglTexture->textureId : 0;
+            auto* textureBindingsComponent = textureSetEntity->template get<TextureBindingsComponent>();
 
-            if (!openglTexture) {
-                auto* fromRenderTargetCmp  = textureEntity->template get<RenderTargetBindingComponent>();
-                if (!fromRenderTargetCmp) {
-                    logger_.error("OpenGLTexture or TextureFromRenderTargetComponent expected, but not found");
-                    assert(false && "OpenGLTexture or TextureFromRenderTargetComponent not found");
-                    return std::nullopt;
-                }
-                auto renderTargetEntity = renderTargetEntityManager.entity(fromRenderTargetCmp->targetHandle());
-                if (!renderTargetEntity) {
-                    logger_.error("RenderTargetEntity expected, but not found");
-                    assert(false && "RenderTargetEntity not found");
-                    return std::nullopt;
-                }
-                auto* openGlRenderTargetCmp = renderTargetEntity->template get<components::OpenGLRenderTargetIdComponent>();
-                if (!openGlRenderTargetCmp) {
-                    logger_.error("OpenGLRenderTargetIdComponent expected, but not found");
-                    assert(false && "OpenGLRenderTargetIdComponent not found");
-                    return std::nullopt;
-                }
-                textureData.renderTargetId = openGlRenderTargetCmp->value();
+            if (!textureBindingsComponent) {
+                logger_.error("TextureBindingsComponent expected, but not found");
+                assert(false && "TextureBindingsComponent not found");
+                return std::nullopt;
             }
 
-            textureData.textureId = textureId;
 
-            return textureData;
+            types::OpenGLTextureSetData textureSetData{textureBindingsComponent->targetHandles().size()};
+
+            for (auto textureHandle: textureBindingsComponent->targetHandles()) {
+
+                auto textureEntity = entityManager.entity(textureHandle);
+                if (!textureEntity) {
+                    logger_.error("TextureEntity expected, but not found");
+                    assert(false && "TextureEntity not found");
+                    continue;
+                }
+
+                auto* openglTexture = textureEntity->template get<components::OpenGLTextureComponent>();
+                const std::uint32_t textureId = openglTexture ? openglTexture->textureId : 0;
+
+                if (!openglTexture) {
+                    auto* fromRenderTargetCmp  = textureEntity->template get<RenderTargetBindingComponent>();
+                    if (!fromRenderTargetCmp) {
+                        logger_.error("OpenGLTexture or TextureFromRenderTargetComponent expected, but not found");
+                        assert(false && "OpenGLTexture or TextureFromRenderTargetComponent not found");
+                        return std::nullopt;
+                    }
+                    auto renderTargetEntity = renderTargetEntityManager.entity(fromRenderTargetCmp->targetHandle());
+                    if (!renderTargetEntity) {
+                        logger_.error("RenderTargetEntity expected, but not found");
+                        assert(false && "RenderTargetEntity not found");
+                        return std::nullopt;
+                    }
+                    auto* openGlRenderTargetCmp = renderTargetEntity->template get<components::OpenGLRenderTargetIdComponent>();
+                    if (!openGlRenderTargetCmp) {
+                        logger_.error("OpenGLRenderTargetIdComponent expected, but not found");
+                        assert(false && "OpenGLRenderTargetIdComponent not found");
+                        return std::nullopt;
+                    }
+                    textureSetData.addTextureData({textureId, openGlRenderTargetCmp->value()});
+                } else {
+                    textureSetData.addTextureData({textureId, 0});
+                }
+            }
+
+            return textureSetData;
         }
 
 
