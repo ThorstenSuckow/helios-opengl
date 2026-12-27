@@ -8,7 +8,7 @@ export import :OpenGLRenderTargetData;
 export import :OpenGLViewportData;
 export import :OpenGLViewProjectionData;
 export import :OpenGLShaderData;
-export import :OpenGLTextureData;
+export import :OpenGLTextureSetData;
 export import :OpenGLMaterialData;
 export import :OpenGLMeshData;
 export import :OpenGLVaoData;
