@@ -49,7 +49,7 @@ using namespace helios::engine::rendering::mesh::types;
 using namespace helios::engine::scene::types;
 using namespace helios::core::log;
 
-#define HELIOS_LOG_SCOPE "helios::opengl"
+#define HELIOS_LOG_SCOPE "helios::opengl::OpenGLBackend"
 export namespace helios::opengl {
 
 
@@ -239,7 +239,9 @@ export namespace helios::opengl {
 
             auto vp = viewportData.viewProjectionData;
             if (!vp) {
-                logger_.warn("Could not determine View/Projection-matrices for RenderPass");
+#if HELIOS_DEBUG
+                logger_.once(viewportData.handleId).warn("Could not determine View/Projection-matrices for RenderPass, using identity matrices instead.");
+#endif
                 passUniformValueBag_.set<ProjectionMatrixUniform>(helios::math::mat4f{1.0f});
                 passUniformValueBag_.set<ViewMatrixUniform>(helios::math::mat4f{1.0f});
             } else {
