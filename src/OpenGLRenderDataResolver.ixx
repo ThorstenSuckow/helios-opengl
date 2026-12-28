@@ -9,6 +9,7 @@ module;
 #include <optional>
 #include <cassert>
 #include <typeinfo>
+#include <helios-opengl-config.h>
 
 export module helios.opengl.OpenGLRenderDataResolver;
 
@@ -90,24 +91,24 @@ export namespace helios::opengl {
                 engine::scene::components::CameraBindingComponent<TRenderHandles>
             >();
             if (!cbc) {
-                logger_.error("Expected CameraBindingComponent on ViewportEntity, but couldn't find any.");
+                logger_.once(viewportEntity.handle().raw()).error("Expected CameraBindingComponent on ViewportEntity, but couldn't find any.");
                 return std::nullopt;
             }
             auto camera = ecsWorld.find(cbc->targetHandle());
             if (!camera) {
-                logger_.error("Expected CameraEntity, but couldn't find any.");
+                logger_.once(viewportEntity.handle().raw()).error("Expected CameraEntity, but couldn't find any.");
                 return std::nullopt;
             }
 
             auto* vm = camera->template get<engine::scene::components::ViewMatrixComponent>();
             if (!vm) {
-                logger_.error("Expected ViewMatrixComponent, but couldn't find any.");
+                logger_.once(camera->handle().raw()).error("Expected ViewMatrixComponent, but couldn't find any.");
                 return std::nullopt;
             }
 
             auto* pm = camera->template get<engine::scene::components::ProjectionMatrixComponent>();
             if (!pm) {
-                logger_.error("Expected ProjectionMatrixComponent, but couldn't find any.");
+                logger_.once(camera->handle().raw()).error("Expected ProjectionMatrixComponent, but couldn't find any.");
                 return std::nullopt;
             }
 
@@ -162,6 +163,10 @@ export namespace helios::opengl {
 
             viewportData.clearColorData = clearColorData(viewport);
 
+#if HELIOS_DEBUG
+            viewportData.handleId = viewportHandle.raw();
+#endif
+
             return viewportData;
         }
 
@@ -210,7 +215,7 @@ export namespace helios::opengl {
                components::OpenGLUniformWriteOperationsComponent<DrawScope>>();
 
             if (!ulcPass || !ulcMaterial || !ulcDraw) {
-                 logger_.debug("Scopes missing: {0}/{1}/{2}.", ulcPass ? "-" : "Pass", ulcMaterial ? "-" : "Material", ulcDraw ? "-" : "Draw");
+                 logger_.once(shaderHandle.raw()).debug("Scopes missing: {0}/{1}/{2}.", ulcPass ? "-" : "Pass", ulcMaterial ? "-" : "Material", ulcDraw ? "-" : "Draw");
             }
 
             if (ulcPass) {
