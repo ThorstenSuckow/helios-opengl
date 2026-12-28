@@ -213,12 +213,11 @@ export namespace helios::opengl {
                 static_cast<int>(renderTargetSize[1])
             );
 
-            clearColor(renderTargetData.clearColorData);
-
             // this is equally important for the GlpyhTextRenderer
             // enable blending since the font's fragment shader uses the alpha channel
             glEnable(GL_BLEND);
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
         }
 
         /**
@@ -262,7 +261,7 @@ export namespace helios::opengl {
             glScissor(x, y, width, height);
             glEnable(GL_SCISSOR_TEST);
 
-           // clearColor(viewportData.clearColorData);
+            clearColor(viewportData.clearColorData);
         }
 
         /**
@@ -281,9 +280,10 @@ export namespace helios::opengl {
          */
         void beginShaderBatch(const types::OpenGLShaderData& shaderData) noexcept {
 
-            currentShaderData_ = shaderData;
-
-            glUseProgram(shaderData.programId);
+            if (currentShaderData_ != shaderData) {
+                currentShaderData_ = shaderData;
+                glUseProgram(shaderData.programId);
+            }
 
             OpenGLUniformWriter::write(currentShaderData_.passWriteOperations, passUniformValueBag_);
         }
@@ -292,7 +292,7 @@ export namespace helios::opengl {
          * @brief Ends processing for one shader batch.
          */
         void endShaderBatch() noexcept {
-            currentShaderData_ = types::OpenGLShaderData{};
+
         }
 
         /**
@@ -333,7 +333,7 @@ export namespace helios::opengl {
          * @brief Ends the texture batch und unbinds the current texture.
          */
         void endTextureSetBatch() noexcept {
-            glBindTexture(GL_TEXTURE_2D, 0);
+
         }
 
         /**
@@ -370,7 +370,7 @@ export namespace helios::opengl {
          * @brief Ends processing for one mesh batch.
          */
         void endMeshBatch() noexcept {
-            currentMeshData_ = nullMeshData_;
+
         }
 
         /**
@@ -417,8 +417,7 @@ export namespace helios::opengl {
          * @brief Ends processing for one mesh batch.
          */
         void endRenderBatch() noexcept {
-            currentVaoData_ = nullVaoData_;
-            glBindVertexArray(0);
+
         }
 
 

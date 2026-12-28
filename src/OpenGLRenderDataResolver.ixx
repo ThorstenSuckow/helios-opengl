@@ -138,7 +138,6 @@ export namespace helios::opengl {
 
             renderTargetData.renderTargetId = renderTargetId;
             renderTargetData.renderTargetSize = {renderTargetSize[0], renderTargetSize[1]};
-            renderTargetData.clearColorData = clearColorData(renderTargetEntity);
 
             return renderTargetData;
         }
