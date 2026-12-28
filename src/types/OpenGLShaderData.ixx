@@ -23,6 +23,10 @@ export namespace helios::opengl::types {
         std::vector<OpenGLUniformWriteOperation> materialWriteOperations{};
         std::vector<OpenGLUniformWriteOperation> drawWriteOperations{};
 
+        bool operator==(const OpenGLShaderData& other) const {
+            return programId == other.programId;
+        }
+
     };
 
 

@@ -16,7 +16,11 @@ export namespace helios::opengl::types {
     struct OpenGLRenderTargetData {
         std::uint32_t renderTargetId = 0;
         std::array<float, 2> renderTargetSize = {0.0f, 0.0f};
-        OpenGLClearColorData clearColorData{};
+
+        const bool operator==(const OpenGLRenderTargetData& other) const noexcept {
+            return renderTargetId == other.renderTargetId &&
+                   renderTargetSize == other.renderTargetSize;
+        }
     };
 
 
